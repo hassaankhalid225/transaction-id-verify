@@ -16,6 +16,24 @@ export function normalizeId(raw: string): string {
   return raw.trim().toUpperCase();
 }
 
+export function normalizeAccountName(raw: string): string {
+  return raw.trim().replace(/\s+/g, " ");
+}
+
+function withAccountName(record: Partial<TransactionRecord> & { id: string }): TransactionRecord {
+  return {
+    id: record.id,
+    accountName: record.accountName?.trim() ?? "",
+    addedAt: record.addedAt ?? Date.now(),
+    verified: record.verified ?? false,
+    verifiedAt: record.verifiedAt,
+  };
+}
+
+function normalizeRecord(record: TransactionRecord): TransactionRecord {
+  return withAccountName(record);
+}
+
 function sortRecords(records: TransactionRecord[]): TransactionRecord[] {
   return [...records].sort((a, b) => b.addedAt - a.addedAt);
 }
@@ -29,7 +47,7 @@ function readLocal(): TransactionRecord[] {
     const raw = localStorage.getItem(LOCAL_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as TransactionRecord[];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.map(normalizeRecord) : [];
   } catch {
     return [];
   }
@@ -66,10 +84,11 @@ function applySeed(store: CloudStore): CloudStore {
   if (store.seedDone || SEED_TRANSACTION_IDS.length === 0) return store;
 
   const map = new Map(store.records.map((r) => [r.id, r]));
-  for (const rawId of SEED_TRANSACTION_IDS) {
-    const id = normalizeId(rawId);
-    if (!id || map.has(id)) continue;
-    map.set(id, { id, addedAt: Date.now(), verified: false });
+  for (const entry of SEED_TRANSACTION_IDS) {
+    const id = normalizeId(entry.id);
+    const accountName = normalizeAccountName(entry.accountName);
+    if (!id || !accountName || map.has(id)) continue;
+    map.set(id, { id, accountName, addedAt: Date.now(), verified: false });
   }
 
   return {
@@ -94,7 +113,7 @@ async function migrateLocalToCloud(store: CloudStore): Promise<CloudStore> {
 
 export async function fetchRecords(): Promise<TransactionRecord[]> {
   const store = await readStore();
-  return sortRecords(store.records);
+  return sortRecords(store.records.map(normalizeRecord));
 }
 
 export function subscribeRecords(
@@ -141,14 +160,17 @@ export async function initStorage(): Promise<void> {
 
 export async function addTransactionId(
   rawId: string,
-): Promise<"added" | "duplicate" | "empty"> {
+  rawAccountName: string,
+): Promise<"added" | "duplicate" | "empty" | "missing_name"> {
   const id = normalizeId(rawId);
+  const accountName = normalizeAccountName(rawAccountName);
   if (!id) return "empty";
+  if (!accountName) return "missing_name";
 
   const store = await readStore();
   if (store.records.some((r) => r.id === id)) return "duplicate";
 
-  store.records.unshift({ id, addedAt: Date.now(), verified: false });
+  store.records.unshift({ id, accountName, addedAt: Date.now(), verified: false });
   await saveStore({ ...store, records: sortRecords(store.records) });
   return "added";
 }
@@ -180,24 +202,41 @@ export async function verifyTransactionId(
   return "verified";
 }
 
+export function parseBulkLine(line: string): { id: string; accountName: string } | null {
+  const trimmed = line.trim();
+  if (!trimmed) return null;
+
+  const parts = trimmed.split(/[|,\t]/).map((p) => p.trim());
+  if (parts.length >= 2) {
+    const id = normalizeId(parts[0]);
+    const accountName = normalizeAccountName(parts.slice(1).join(" "));
+    if (!id || !accountName) return null;
+    return { id, accountName };
+  }
+
+  const id = normalizeId(trimmed);
+  if (!id) return null;
+  return { id, accountName: "" };
+}
+
 export async function importBulkIds(text: string): Promise<{ added: number; skipped: number }> {
-  const lines = text
-    .split(/[\n,;]+/)
-    .map((line) => normalizeId(line))
-    .filter(Boolean);
+  const lines = text.split("\n").map(parseBulkLine).filter(Boolean) as {
+    id: string;
+    accountName: string;
+  }[];
 
   const store = await readStore();
   const existing = new Set(store.records.map((r) => r.id));
   let added = 0;
   let skipped = 0;
 
-  for (const id of lines) {
-    if (existing.has(id)) {
+  for (const { id, accountName } of lines) {
+    if (!accountName || existing.has(id)) {
       skipped += 1;
       continue;
     }
     existing.add(id);
-    store.records.unshift({ id, addedAt: Date.now(), verified: false });
+    store.records.unshift({ id, accountName, addedAt: Date.now(), verified: false });
     added += 1;
   }
 

@@ -1,10 +1,14 @@
 /**
- * Add all your Transaction IDs here once.
- * They are saved to localStorage the first time the site loads.
- * You can also add more IDs from the Add page later.
+ * Add Transaction IDs with account names here once.
+ * They are saved on first load. You can also add more from the Add page.
  */
-export const SEED_TRANSACTION_IDS: string[] = [
+export type SeedEntry = {
+  id: string;
+  accountName: string;
+};
+
+export const SEED_TRANSACTION_IDS: SeedEntry[] = [
   // Example:
-  // "TXN001234567",
-  // "TXN009876543",
+  // { id: "TXN001234567", accountName: "Ali Khan" },
+  // { id: "TXN009876543", accountName: "Sara Ahmed" },
 ];

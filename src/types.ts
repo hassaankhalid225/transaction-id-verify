@@ -1,5 +1,6 @@
 export type TransactionRecord = {
   id: string;
+  accountName: string;
   addedAt: number;
   verified: boolean;
   verifiedAt?: number;
