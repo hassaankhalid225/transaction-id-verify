@@ -44,12 +44,6 @@ export function Layout() {
         </div>
       )}
 
-      {synced && (
-        <div className="sync-badge" role="status">
-          Cloud synced — same data on every phone
-        </div>
-      )}
-
       <nav className="nav" aria-label="Pages">
         <NavLink to="/" end className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
           Add IDs
@@ -64,11 +58,7 @@ export function Layout() {
       </main>
 
       <footer className="footer">
-        <p>
-          {synced
-            ? "Data saved on JSONBin (free cloud) — shared on all mobiles."
-            : "Data saved in this browser only until JSONBin is connected."}
-        </p>
+        <p>Made by Hassaan Khalid</p>
       </footer>
     </div>
   );
