@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { getCloudConfigError } from "../jsonbin";
 import {
   fetchRecords,
   getStatsFromRecords,
@@ -52,6 +53,13 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
 
     async function boot() {
       try {
+        const configError = getCloudConfigError();
+        if (configError) {
+          setError(configError);
+          setLoading(false);
+          return;
+        }
+
         await initStorage();
         if (!active) return;
 
