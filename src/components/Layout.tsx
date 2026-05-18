@@ -1,10 +1,8 @@
-import { useMemo } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { getStats } from "../storage";
+import { NavLink, Outlet } from "react-router-dom";
+import { useRecords } from "../context/RecordsContext";
 
 export function Layout() {
-  const location = useLocation();
-  const stats = useMemo(() => getStats(), [location.key]);
+  const { stats, loading, error, synced } = useRecords();
 
   return (
     <div className="app">
@@ -20,19 +18,37 @@ export function Layout() {
         </div>
         <div className="stats" aria-label="Statistics">
           <div className="stat">
-            <strong>{stats.total}</strong>
+            <strong>{loading ? "…" : stats.total}</strong>
             <span>Total</span>
           </div>
           <div className="stat">
-            <strong>{stats.verified}</strong>
+            <strong>{loading ? "…" : stats.verified}</strong>
             <span>Verified</span>
           </div>
           <div className="stat">
-            <strong>{stats.pending}</strong>
+            <strong>{loading ? "…" : stats.pending}</strong>
             <span>Pending</span>
           </div>
         </div>
       </header>
+
+      {error && (
+        <div className="alert alert-error" role="alert">
+          {error}
+        </div>
+      )}
+
+      {!synced && !error && (
+        <div className="alert alert-warning" role="status">
+          Cloud sync off — add JSONBin keys in Vercel (free, no card needed).
+        </div>
+      )}
+
+      {synced && (
+        <div className="sync-badge" role="status">
+          Cloud synced — same data on every phone
+        </div>
+      )}
 
       <nav className="nav" aria-label="Pages">
         <NavLink to="/" end className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
@@ -44,11 +60,15 @@ export function Layout() {
       </nav>
 
       <main className="main">
-        <Outlet />
+        {loading ? <p className="loading">Loading data…</p> : <Outlet />}
       </main>
 
       <footer className="footer">
-        <p>Data is stored in this browser. Frontend-only deploy on Vercel.</p>
+        <p>
+          {synced
+            ? "Data saved on JSONBin (free cloud) — shared on all mobiles."
+            : "Data saved in this browser only until JSONBin is connected."}
+        </p>
       </footer>
     </div>
   );

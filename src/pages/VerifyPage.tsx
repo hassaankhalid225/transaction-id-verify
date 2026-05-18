@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { useRecords } from "../context/RecordsContext";
 import { lookupTransactionId, verifyTransactionId } from "../storage";
 import type { VerifyStatus } from "../types";
 
@@ -32,54 +33,71 @@ function statusMessage(status: VerifyStatus): Message {
 }
 
 export function VerifyPage() {
+  const { refresh } = useRecords();
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<VerifyStatus>("idle");
   const [message, setMessage] = useState<Message>(null);
   const [canSubmit, setCanSubmit] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  function handleCheck(e?: FormEvent) {
+  async function handleCheck(e?: FormEvent) {
     e?.preventDefault();
-    const record = lookupTransactionId(input);
+    setBusy(true);
+    try {
+      const record = await lookupTransactionId(input);
 
-    if (!record) {
-      setStatus("not_found");
-      setCanSubmit(false);
-      setMessage(statusMessage("not_found"));
-      return;
+      if (!record) {
+        setStatus("not_found");
+        setCanSubmit(false);
+        setMessage(statusMessage("not_found"));
+        return;
+      }
+
+      if (record.verified) {
+        setStatus("already_verified");
+        setCanSubmit(false);
+        setMessage(statusMessage("already_verified"));
+        return;
+      }
+
+      setStatus("found");
+      setCanSubmit(true);
+      setMessage(statusMessage("found"));
+    } catch {
+      setMessage({ type: "error", text: "Could not check. Check your connection." });
+    } finally {
+      setBusy(false);
     }
-
-    if (record.verified) {
-      setStatus("already_verified");
-      setCanSubmit(false);
-      setMessage(statusMessage("already_verified"));
-      return;
-    }
-
-    setStatus("found");
-    setCanSubmit(true);
-    setMessage(statusMessage("found"));
   }
 
-  function handleSubmit() {
-    const result = verifyTransactionId(input);
+  async function handleSubmit() {
+    setBusy(true);
+    try {
+      const result = await verifyTransactionId(input);
 
-    if (result === "not_found") {
-      setStatus("not_found");
+      if (result === "not_found") {
+        setStatus("not_found");
+        setCanSubmit(false);
+        setMessage(statusMessage("not_found"));
+        return;
+      }
+
+      if (result === "already_verified") {
+        setStatus("already_verified");
+        setCanSubmit(false);
+        setMessage(statusMessage("already_verified"));
+        return;
+      }
+
+      await refresh();
+      setStatus("verified_success");
       setCanSubmit(false);
-      setMessage(statusMessage("not_found"));
-      return;
+      setMessage(statusMessage("verified_success"));
+    } catch {
+      setMessage({ type: "error", text: "Could not verify. Check your connection." });
+    } finally {
+      setBusy(false);
     }
-
-    if (result === "already_verified") {
-      setStatus("already_verified");
-      setCanSubmit(false);
-      setMessage(statusMessage("already_verified"));
-      return;
-    }
-
-    setStatus("verified_success");
-    setCanSubmit(false);
-    setMessage(statusMessage("verified_success"));
   }
 
   function handleReset() {
@@ -118,6 +136,7 @@ export function VerifyPage() {
           autoCapitalize="characters"
           placeholder="Enter ID here"
           value={input}
+          disabled={busy}
           onChange={(e) => {
             setInput(e.target.value);
             if (status !== "idle") {
@@ -129,13 +148,13 @@ export function VerifyPage() {
         />
 
         <div className="btn-group">
-          <button type="submit" className="btn btn-secondary">
-            Check
+          <button type="submit" className="btn btn-secondary" disabled={busy}>
+            {busy ? "Please wait…" : "Check"}
           </button>
           <button
             type="button"
             className="btn btn-primary"
-            disabled={!canSubmit}
+            disabled={!canSubmit || busy}
             onClick={handleSubmit}
           >
             Submit / Verify
@@ -143,7 +162,12 @@ export function VerifyPage() {
         </div>
       </form>
 
-      <button type="button" className="btn btn-ghost btn-block" onClick={handleReset}>
+      <button
+        type="button"
+        className="btn btn-ghost btn-block"
+        disabled={busy}
+        onClick={handleReset}
+      >
         Start new verification
       </button>
 

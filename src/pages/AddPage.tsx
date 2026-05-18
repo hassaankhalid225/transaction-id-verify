@@ -1,26 +1,17 @@
 import { FormEvent, useMemo, useState } from "react";
-import { useLocation } from "react-router-dom";
-import {
-  addTransactionId,
-  getAllRecords,
-  importBulkIds,
-} from "../storage";
+import { useRecords } from "../context/RecordsContext";
+import { addTransactionId, importBulkIds } from "../storage";
 
 type Message = { type: "success" | "error" | "info"; text: string } | null;
 
 export function AddPage() {
+  const { records, refresh } = useRecords();
   const [input, setInput] = useState("");
   const [bulkText, setBulkText] = useState("");
   const [showBulk, setShowBulk] = useState(false);
   const [search, setSearch] = useState("");
-  const [refreshKey, setRefreshKey] = useState(0);
   const [message, setMessage] = useState<Message>(null);
-  const location = useLocation();
-
-  const records = useMemo(
-    () => getAllRecords(),
-    [refreshKey, location.key],
-  );
+  const [busy, setBusy] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toUpperCase();
@@ -28,41 +19,51 @@ export function AddPage() {
     return records.filter((r) => r.id.includes(q));
   }, [records, search]);
 
-  function bump() {
-    setRefreshKey((k) => k + 1);
-  }
-
-  function handleAdd(e: FormEvent) {
+  async function handleAdd(e: FormEvent) {
     e.preventDefault();
-    const result = addTransactionId(input);
+    setBusy(true);
+    try {
+      const result = await addTransactionId(input);
 
-    if (result === "empty") {
-      setMessage({ type: "error", text: "Please enter a Transaction ID." });
-      return;
-    }
-    if (result === "duplicate") {
-      setMessage({ type: "info", text: "This ID already exists." });
-      return;
-    }
+      if (result === "empty") {
+        setMessage({ type: "error", text: "Please enter a Transaction ID." });
+        return;
+      }
+      if (result === "duplicate") {
+        setMessage({ type: "info", text: "This ID already exists." });
+        return;
+      }
 
-    setInput("");
-    bump();
-    setMessage({ type: "success", text: "Transaction ID added successfully." });
+      setInput("");
+      await refresh();
+      setMessage({ type: "success", text: "Transaction ID added successfully." });
+    } catch {
+      setMessage({ type: "error", text: "Could not save. Check your connection." });
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function handleBulkImport() {
-    const { added, skipped } = importBulkIds(bulkText);
-    if (added === 0 && skipped === 0) {
-      setMessage({ type: "error", text: "No valid IDs found." });
-      return;
+  async function handleBulkImport() {
+    setBusy(true);
+    try {
+      const { added, skipped } = await importBulkIds(bulkText);
+      if (added === 0 && skipped === 0) {
+        setMessage({ type: "error", text: "No valid IDs found." });
+        return;
+      }
+      setBulkText("");
+      setShowBulk(false);
+      await refresh();
+      setMessage({
+        type: "success",
+        text: `${added} added, ${skipped} skipped (duplicate or empty).`,
+      });
+    } catch {
+      setMessage({ type: "error", text: "Import failed. Check your connection." });
+    } finally {
+      setBusy(false);
     }
-    setBulkText("");
-    setShowBulk(false);
-    bump();
-    setMessage({
-      type: "success",
-      text: `${added} added, ${skipped} skipped (duplicate or empty).`,
-    });
   }
 
   return (
@@ -89,10 +90,11 @@ export function AddPage() {
             autoCapitalize="characters"
             placeholder="e.g. TXN123456789"
             value={input}
+            disabled={busy}
             onChange={(e) => setInput(e.target.value)}
           />
-          <button type="submit" className="btn btn-primary">
-            Add
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            {busy ? "Saving…" : "Add"}
           </button>
         </div>
       </form>
@@ -100,6 +102,7 @@ export function AddPage() {
       <button
         type="button"
         className="btn btn-ghost btn-block"
+        disabled={busy}
         onClick={() => setShowBulk((v) => !v)}
       >
         {showBulk ? "Close bulk import" : "Import many IDs at once"}
@@ -111,12 +114,18 @@ export function AddPage() {
           <textarea
             id="bulk-ids"
             rows={6}
+            disabled={busy}
             placeholder={"TXN001\nTXN002\nTXN003"}
             value={bulkText}
             onChange={(e) => setBulkText(e.target.value)}
           />
-          <button type="button" className="btn btn-primary btn-block" onClick={handleBulkImport}>
-            Import all
+          <button
+            type="button"
+            className="btn btn-primary btn-block"
+            disabled={busy}
+            onClick={handleBulkImport}
+          >
+            {busy ? "Importing…" : "Import all"}
           </button>
         </div>
       )}

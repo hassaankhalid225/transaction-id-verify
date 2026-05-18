@@ -403,6 +403,23 @@ textarea:focus {
   margin: 0;
 }
 
+.sync-badge {
+  text-align: center;
+  background: var(--success-bg);
+  color: var(--success);
+  border: 1px solid #6ee7b7;
+  border-radius: 12px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.loading {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 2rem 1rem;
+}
+
 @media (max-width: 520px) {
   .app {
     padding: 0.75rem 0.75rem 1.5rem;
