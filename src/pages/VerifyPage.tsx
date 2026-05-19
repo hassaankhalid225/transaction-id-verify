@@ -5,33 +5,110 @@ import type { TransactionRecord, VerifyStatus } from "../types";
 
 type Message = { type: "success" | "error" | "info" | "warning"; text: string } | null;
 
-function statusMessage(status: VerifyStatus, record: TransactionRecord | null): Message {
-  const name = record?.accountName ? ` Account: ${record.accountName}.` : "";
-
+function shortMessage(status: VerifyStatus): Message {
   switch (status) {
     case "not_found":
-      return {
-        type: "error",
-        text: "This Transaction ID is not in our system.",
-      };
+      return { type: "error", text: "This Transaction ID is not in our system." };
     case "found":
-      return {
-        type: "info",
-        text: `This Transaction ID exists in our system.${name} Click Submit to verify it.`,
-      };
+      return { type: "info", text: "ID found. Review details below, then tap Submit / Verify." };
     case "already_verified":
-      return {
-        type: "warning",
-        text: `This Transaction ID has already been submitted and verified.${name}`,
-      };
+      return { type: "warning", text: "This ID was already verified." };
     case "verified_success":
-      return {
-        type: "success",
-        text: `Success! Verified.${name}`,
-      };
+      return { type: "success", text: "Verification completed successfully." };
     default:
       return null;
   }
+}
+
+function statusLabel(status: VerifyStatus): string {
+  switch (status) {
+    case "not_found":
+      return "Not Found";
+    case "found":
+      return "Pending Verification";
+    case "already_verified":
+      return "Already Verified";
+    case "verified_success":
+      return "Verified";
+    default:
+      return "";
+  }
+}
+
+function statusTone(status: VerifyStatus): string {
+  switch (status) {
+    case "not_found":
+      return "result-error";
+    case "found":
+      return "result-info";
+    case "already_verified":
+      return "result-warning";
+    case "verified_success":
+      return "result-success";
+    default:
+      return "";
+  }
+}
+
+function formatDate(ts?: number): string {
+  if (!ts) return "—";
+  return new Date(ts).toLocaleString("en-PK", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+type ResultViewProps = {
+  status: VerifyStatus;
+  record: TransactionRecord | null;
+  searchedId: string;
+};
+
+function ResultView({ status, record, searchedId }: ResultViewProps) {
+  if (status === "idle") return null;
+
+  const id = record?.id ?? (searchedId.trim().toUpperCase() || "—");
+
+  return (
+    <section className={`result-view ${statusTone(status)}`} aria-label="Verification result">
+      <div className="result-view-head">
+        <span className="result-icon" aria-hidden="true">
+          {status === "not_found" ? "✕" : status === "verified_success" ? "✓" : "ℹ"}
+        </span>
+        <div>
+          <p className="result-kicker">Result</p>
+          <h3 className="result-title">{statusLabel(status)}</h3>
+        </div>
+      </div>
+
+      <div className="result-rows">
+        <div className="result-row">
+          <span>Transaction ID</span>
+          <strong className="mono">{id}</strong>
+        </div>
+        <div className="result-row">
+          <span>Account Name</span>
+          <strong>{record?.accountName || "—"}</strong>
+        </div>
+        <div className="result-row">
+          <span>Verification Status</span>
+          <strong>
+            {status === "not_found"
+              ? "—"
+              : status === "found"
+                ? "Pending"
+                : "Verified"}
+          </strong>
+        </div>
+        {record?.verifiedAt && (
+          <div className="result-row">
+            <span>Verified At</span>
+            <strong>{formatDate(record.verifiedAt)}</strong>
+          </div>
+        )}
+      </div>
+    </section>
+  );
 }
 
 export function VerifyPage() {
@@ -53,7 +130,7 @@ export function VerifyPage() {
         setMatched(null);
         setStatus("not_found");
         setCanSubmit(false);
-        setMessage(statusMessage("not_found", null));
+        setMessage(shortMessage("not_found"));
         return;
       }
 
@@ -62,13 +139,13 @@ export function VerifyPage() {
       if (record.verified) {
         setStatus("already_verified");
         setCanSubmit(false);
-        setMessage(statusMessage("already_verified", record));
+        setMessage(shortMessage("already_verified"));
         return;
       }
 
       setStatus("found");
       setCanSubmit(true);
-      setMessage(statusMessage("found", record));
+      setMessage(shortMessage("found"));
     } catch {
       setMessage({ type: "error", text: "Could not check. Check your connection." });
     } finally {
@@ -85,23 +162,25 @@ export function VerifyPage() {
         setMatched(null);
         setStatus("not_found");
         setCanSubmit(false);
-        setMessage(statusMessage("not_found", null));
+        setMessage(shortMessage("not_found"));
         return;
       }
 
       if (result === "already_verified") {
         setStatus("already_verified");
         setCanSubmit(false);
-        setMessage(statusMessage("already_verified", matched));
+        setMessage(shortMessage("already_verified"));
         return;
       }
 
-      const updated = matched ? { ...matched, verified: true } : null;
+      const updated = matched
+        ? { ...matched, verified: true, verifiedAt: Date.now() }
+        : null;
       setMatched(updated);
       await refresh();
       setStatus("verified_success");
       setCanSubmit(false);
-      setMessage(statusMessage("verified_success", updated ?? matched));
+      setMessage(shortMessage("verified_success"));
     } catch {
       setMessage({ type: "error", text: "Could not verify. Check your connection." });
     } finally {
@@ -117,7 +196,7 @@ export function VerifyPage() {
     setCanSubmit(false);
   }
 
-  const activeMessage = message ?? statusMessage(status, matched);
+  const activeMessage = message ?? shortMessage(status);
 
   return (
     <section className="card">
@@ -125,25 +204,6 @@ export function VerifyPage() {
         <h2>Verify Transaction ID</h2>
         <p>Check the ID first, then submit to mark it as verified.</p>
       </div>
-
-      {activeMessage && status !== "idle" && (
-        <div
-          className={`alert alert-${activeMessage.type}`}
-          role="status"
-          aria-live="polite"
-        >
-          {activeMessage.text}
-        </div>
-      )}
-
-      {matched && status !== "idle" && status !== "not_found" && (
-        <div className="match-card">
-          <span className="match-label">Account Name</span>
-          <strong>{matched.accountName || "—"}</strong>
-          <span className="match-label">Transaction ID</span>
-          <span className="mono">{matched.id}</span>
-        </div>
-      )}
 
       <form className="form" onSubmit={handleCheck}>
         <label htmlFor="txn-verify">Transaction ID</label>
@@ -182,6 +242,18 @@ export function VerifyPage() {
         </div>
       </form>
 
+      {activeMessage && status !== "idle" && (
+        <div
+          className={`alert alert-${activeMessage.type}`}
+          role="status"
+          aria-live="polite"
+        >
+          {activeMessage.text}
+        </div>
+      )}
+
+      <ResultView status={status} record={matched} searchedId={input} />
+
       <button
         type="button"
         className="btn btn-ghost btn-block"
@@ -195,8 +267,8 @@ export function VerifyPage() {
         <h3>How it works</h3>
         <ol>
           <li>Enter a Transaction ID and click Check.</li>
-          <li>You will see the account name if the ID exists.</li>
-          <li>Click Submit / Verify to mark it as verified.</li>
+          <li>Review the result view below.</li>
+          <li>Click Submit / Verify if the ID is pending.</li>
         </ol>
       </div>
     </section>

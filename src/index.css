@@ -354,26 +354,118 @@ textarea:focus {
   font-weight: 500;
 }
 
-.match-card {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.25rem 0.75rem;
-  align-items: center;
-  padding: 0.85rem;
-  margin-bottom: 0.85rem;
-  border-radius: 12px;
-  background: #f0fdfa;
-  border: 1px solid var(--border);
+.result-view {
+  margin: 1rem 0 0.5rem;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  overflow: hidden;
+  background: #fff;
 }
 
-.match-label {
-  font-size: 0.78rem;
+.result-view.result-success {
+  border-color: #6ee7b7;
+  background: linear-gradient(180deg, #ecfdf5 0%, #fff 40%);
+}
+
+.result-view.result-error {
+  border-color: #fca5a5;
+  background: linear-gradient(180deg, #fef2f2 0%, #fff 40%);
+}
+
+.result-view.result-warning {
+  border-color: #fcd34d;
+  background: linear-gradient(180deg, #fffbeb 0%, #fff 40%);
+}
+
+.result-view.result-info {
+  border-color: #7dd3fc;
+  background: linear-gradient(180deg, #f0f9ff 0%, #fff 40%);
+}
+
+.result-view-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-bottom: 1px solid rgba(15, 118, 110, 0.12);
+}
+
+.result-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
+  font-weight: 700;
+  background: rgba(15, 118, 110, 0.12);
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.result-success .result-icon {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.result-error .result-icon {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+.result-warning .result-icon {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.result-info .result-icon {
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.result-kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--text-muted);
   font-weight: 600;
 }
 
-.match-card strong {
-  font-size: 1rem;
+.result-title {
+  margin: 0.1rem 0 0;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+
+.result-rows {
+  padding: 0.5rem 0;
+}
+
+.result-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid #ecfdf5;
+}
+
+.result-row:last-child {
+  border-bottom: none;
+}
+
+.result-row span {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.result-row strong {
+  font-size: 0.95rem;
+  text-align: right;
+  word-break: break-word;
 }
 
 .mono {
